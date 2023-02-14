@@ -1,0 +1,74 @@
+name: blind-sql-differential-oracle
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: blind-sql-differential-oracle:1.0.0
+    command:
+      - python
+      - -m
+      - uvicorn
+      - server.app:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      ORACLE_DB_PATH: /app/var/oracle.sqlite3
+      ORACLE_LOG_FORMAT: json
+      ALLOW_SANDBOX: "1"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - oracle-data:/app/var
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3).status == 200 else 1)
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: blind-sql-differential-oracle:1.0.0
+    command:
+      - python
+      - cli.py
+      - sandbox
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8099"
+      - --allow-remote
+    environment:
+      SANDBOX_DB_PATH: /app/var/sandbox.sqlite3
+      SANDBOX_DELAY_MS: "60"
+      SANDBOX_BASE_DELAY_MS: "12"
+    ports:
+      - "127.0.0.1:8099:8099"
+    volumes:
+      - sandbox-data:/app/var
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/healthz', timeout=3).status == 200 else 1)
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  oracle-data:
+  sandbox-data:
